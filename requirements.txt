@@ -1,0 +1,5 @@
+numpy>=1.21
+matplotlib>=3.5    # plots in scripts/demo.py
+scipy>=1.8         # optional: exact p-values in scripts/run_study.py
+torch>=2.0         # optional: intent estimator (scripts/train_intent.py)
+pytest>=7          # tests
