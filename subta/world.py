@@ -21,6 +21,7 @@ class World:
         self.blocks: Dict[int, np.ndarray] = {}
         self.held: Set[int] = set()
         self.placed_order: list = []       # blocks that entered the assembly
+        self.toppled: Set[int] = set()     # blocks that fell off the structure
         self.rng = rng
         self._spawn(n_blocks, rng)
 
@@ -83,6 +84,7 @@ class World:
             Rl = G.canonical_rotation(G.resting_rotation(G.LIE, G.yaw_of(R)))
             p = T[:2, 3] + np.array([0.08, -0.06])
             self.blocks[b] = G.make_pose(Rl, [p[0], p[1], G.BLOCK_DIMS[2] / 2])
+            self.toppled.add(b)
             return "fell"
         self.blocks[b] = Tn
         return "ok"

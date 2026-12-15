@@ -82,3 +82,36 @@ def test_supported_modes_beat_baseline_on_accuracy():
             r = run_trial("tower", m, seed=s)
             errs[m].append(r.pos_err)
     assert np.nanmean(errs["M3"]) < np.nanmean(errs["M1"])
+
+
+def test_recovery_repairs_toppled_blocks():
+    """Re-picking toppled blocks happens and improves average progress in M2."""
+    on = [run_trial("arch", "M2", seed=s, recover=True) for s in range(12)]
+    off = [run_trial("arch", "M2", seed=s, recover=False) for s in range(12)]
+    assert sum(r.fixes for r in on) > 0
+    assert np.mean([r.progress for r in on]) > np.mean([r.progress for r in off])
+
+
+def test_held_block_moves_with_hand_in_recording():
+    r = run_trial("arch", "M3", seed=0, record=True)
+    blocks = r.frames["blocks"]          # (T, 5, 7)
+    held = r.frames["held"]              # (T, 2)
+    t = next(i for i in range(len(held)) if held[i][1] or held[i][0])
+    b = (held[t][0] or held[t][1]) - 1
+    moved = np.linalg.norm(blocks[t + 40, b, :3] - blocks[t, b, :3])
+    assert moved > 0.03
+
+
+def test_online_estimator_runs_in_loop(tmp_path):
+    torch = pytest.importorskip("torch")
+    from subta.intent.model import IntentGNN
+    from subta.intent.online import IntentEstimator
+    from subta.simulate import ACTIONS
+    m = IntentGNN(n_tasks=len(TASK_NAMES))
+    ck = tmp_path / "ck.pt"
+    torch.save({"state_dict": m.state_dict(), "mu": np.zeros((1, 1, 1, 7)), "sd": np.ones((1, 1, 1, 7)),
+                "tasks": TASK_NAMES, "actions": ACTIONS}, ck)
+    est = IntentEstimator(str(ck), conf=0.0)
+    r = run_trial("arch", "M3", seed=0, estimator=est)
+    assert len(est.history) > 0 and est.task in TASK_NAMES
+    assert r.time > 0

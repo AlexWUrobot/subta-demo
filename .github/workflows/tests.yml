@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install core dependencies
+        run: pip install numpy matplotlib pytest
+      - name: Run tests (intent-model tests are skipped without torch)
+        run: python -m pytest -q tests
+      - name: Smoke-run the demo and the study
+        run: |
+          python scripts/demo.py --task arch --compare --plot /tmp/arch.png
+          python scripts/run_study.py --participants 2 --tasks arch tower

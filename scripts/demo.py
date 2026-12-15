@@ -69,7 +69,13 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--compare", action="store_true", help="run M1, M2, M3 on the same scene")
     ap.add_argument("--plot", default=None, help="save a PNG of the final structures")
+    ap.add_argument("--intent", default=None, help="intent GNN checkpoint: use learned task/intent estimates")
+    ap.add_argument("--no-recover", action="store_true", help="disable error recovery")
     a = ap.parse_args()
+    est = None
+    if a.intent:
+        from subta.intent.online import IntentEstimator
+        est = IntentEstimator(a.intent)
 
     print(f"Goal scene graph for '{a.task}' (Table I edge attributes):")
     print(goal_graphs(a.task)[0].describe())
@@ -77,14 +83,19 @@ def main():
     modes = ["M1", "M2", "M3"] if a.compare else [a.mode]
     results = []
     for m in modes:
-        res = run_trial(a.task, m, seed=a.seed, verbose=True)
+        res = run_trial(a.task, m, seed=a.seed, verbose=True, recover=not a.no_recover,
+                        estimator=est if m == "M3" else None)
         print(f"\n{'=' * 30} {m} {'=' * 30}")
         if not a.compare or m == "M3":
             print("\n".join(res.log))
         print(f"\nFinal scene graph ({m}):")
         print(h(res.final_blocks).describe())
         print(f"\n{m}: success={res.success}  time={res.time:.1f}s  progress={res.progress:.0%}  "
-              f"pos_err={res.pos_err * 100:.2f}cm  ori_err={res.ori_err_deg:.2f}deg  GED={res.ged:.0f}")
+              f"pos_err={res.pos_err * 100:.2f}cm  ori_err={res.ori_err_deg:.2f}deg  GED={res.ged:.0f}  "
+              f"fixes={res.fixes}")
+        if est is not None and m == "M3":
+            print("online task estimate (every 0.25 s, sampled every 2.5 s):",
+                  " ".join(str(x[1]) for x in est.history[::10]))
         results.append((m, res, res.final_blocks))
 
     if a.plot:

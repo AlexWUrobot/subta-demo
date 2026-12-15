@@ -186,12 +186,13 @@ class BehaviorController:
         if s == B.APPROACH_OBJECT:
             self._free_move(u)
             b, d = self._nearest_free_block()
-            if self.assisted:
-                if u.intent == "pick" and b is not None and d < th.d1:
-                    self.snap_goal = G.canonical_pose(self.world.blocks[b])
-                    self._target_block = b
-                    self._go(B.SNAP_TO_OBJECT, f"(B{b} at {d * 100:.1f} cm < d1)")
+            if self.assisted and u.intent == "pick" and b is not None and d < th.d1:
+                self.snap_goal = G.canonical_pose(self.world.blocks[b])
+                self._target_block = b
+                self._go(B.SNAP_TO_OBJECT, f"(B{b} at {d * 100:.1f} cm < d1)")
             elif u.grasp:
+                # Manual grasp is always possible (also in M2/M3), so a missed or
+                # late intent estimate never blocks the operator.
                 if b is not None and d < th.grasp_tol:
                     self._target_block = b
                     self._go(B.GRASP_OBJECT, "(button)")
@@ -244,7 +245,8 @@ class BehaviorController:
                     # Drive the EE so that the *object* lands on the goal pose.
                     self.snap_goal = goal @ G.inv(self.offset)
                     self.snap_done = False
-                    src = "planner target" if self.mode == Mode.M3 else "support plane"
+                    src = ("planner target" if self.mode == Mode.M3 and self.target_fn is not None
+                           and self.target_fn() is not None else "support plane")
                     self._go(B.SNAP_TO_SURFACE, f"(near {src} < d3)")
             elif u.open:
                 self._go(B.RELEASE_OBJECT, "(fingers opened)")
